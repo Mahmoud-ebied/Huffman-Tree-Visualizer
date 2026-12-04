@@ -17,7 +17,13 @@ A beginner-friendly interactive web project demonstrating **Huffman Coding**, a 
 3. Enter text and click **Build Huffman Tree**.
 
 No installation, server, or external library is required.
+# Huffman Tree Visualizer
 
+An interactive Huffman Tree Visualizer.
+
+## Live Demo
+
+[Click here to open the project](https://mahmoud-ebied.github.io/Huffman-Tree-Visualizer/)
 ## Algorithm
 1. Count each character's frequency.
 2. Create a leaf node for each distinct character.
