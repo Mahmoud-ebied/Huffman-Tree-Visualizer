@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Study Planner</title>
+  <style>
+    :root { --ink:#17243a; --muted:#68758a; --primary:#176b66; --accent:#e8a23a; --line:#e4e9ef; --bg:#f4f7fa; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+    .container { width:min(1000px, 92%); margin:36px auto; }
+    header { background:linear-gradient(120deg,#124e52,#20877d); color:white; padding:30px; border-radius:20px; box-shadow:0 12px 28px #124e5222; }
+    header h1 { margin:0 0 10px; font-size:clamp(25px,4vw,36px); }
+    header p { margin:0; line-height:1.8; color:#e1f4f1; }
+    .panel { background:white; border:1px solid var(--line); border-radius:16px; padding:22px; margin-top:20px; box-shadow:0 5px 18px #1b35500a; }
+    h2 { margin:0 0 16px; font-size:20px; }
+    .toolbar { display:flex; gap:14px; align-items:end; flex-wrap:wrap; margin-bottom:18px; }
+    .field { display:flex; flex-direction:column; gap:7px; flex:1; min-width:170px; }
+    label { color:var(--muted); font-size:13px; font-weight:bold; }
+    input { width:100%; border:1px solid #d7dee7; border-radius:10px; padding:12px; font:inherit; outline:none; }
+    input:focus { border-color:var(--primary); box-shadow:0 0 0 3px #176b6618; }
+    button { border:0; border-radius:10px; padding:12px 17px; font:inherit; font-weight:bold; cursor:pointer; transition:.2s; }
+    button:hover { transform:translateY(-1px); }
+    .primary { background:var(--primary); color:white; }
+    .secondary { background:#eaf3f2; color:var(--primary); }
+    .danger { background:#fff0ef; color:#b3423b; padding:8px 12px; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { padding:12px 9px; border-bottom:1px solid var(--line); text-align:right; }
+    th { color:var(--muted); font-size:13px; background:#f8fafc; }
+    td input { min-width:75px; padding:9px; }
+    .table-wrap { overflow-x:auto; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+    .error { color:#b3423b; min-height:22px; margin-top:10px; font-size:14px; }
+    .results { display:none; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .stat { background:#f6faf9; padding:16px; border-radius:13px; border:1px solid #e1efec; }
+    .stat span { display:block; color:var(--muted); font-size:13px; margin-bottom:8px; }
+    .stat strong { font-size:25px; color:var(--primary); }
+    .result-row { margin:17px 0; }
+    .result-head { display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-bottom:7px; }
+    .track { height:13px; background:#edf1f4; border-radius:20px; overflow:hidden; }
+    .bar { height:100%; background:linear-gradient(90deg,#176b66,#4fb7a6); border-radius:20px; }
+    .note { color:var(--muted); font-size:13px; line-height:1.8; }
+    footer { text-align:center; color:var(--muted); font-size:12px; padding:25px 0; }
+    @media(max-width:650px) { .container{margin:18px auto}.panel{padding:15px}.stats{grid-template-columns:1fr}.toolbar .field{min-width:100%} header{padding:22px} }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>📚 Smart Study Planner</h1>
+      <p>مخطط مذاكرة ذكي يستخدم خوارزمية Fractional Knapsack لتوزيع وقتك على المواد وتحقيق أكبر مجموع درجات متوقع.</p>
+    </header>
+
+    <section class="panel">
+      <h2>1. إعداد وقت المذاكرة</h2>
+      <div class="toolbar">
+        <div class="field">
+          <label for="availableHours">إجمالي الساعات المتاحة</label>
+          <input id="availableHours" type="number" min="0.1" step="0.5" value="10">
+        </div>
+        <div class="field">
+          <label>وحدة الوقت</label>
+          <input value="ساعة" disabled>
+        </div>
+      </div>
+
+      <h2>2. المواد الدراسية</h2>
+      <p class="note">اكتب اسم كل مادة، عدد الساعات اللازمة لها، والدرجات المتوقعة عند مذاكرتها بالكامل.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>المادة</th><th>الساعات المطلوبة</th><th>الدرجات المتوقعة</th><th>حذف</th></tr></thead>
+          <tbody id="topicsBody"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button class="secondary" id="addTopic">＋ إضافة مادة</button>
+        <button class="primary" id="calculate">احسب أفضل توزيع</button>
+      </div>
+      <div class="error" id="error" role="alert"></div>
+    </section>
+
+    <section class="panel results" id="results">
+      <h2>3. أفضل خطة مذاكرة</h2>
+      <div class="stats">
+        <div class="stat"><span>إجمالي الدرجات المتوقعة</span><strong id="totalMarks">0</strong></div>
+        <div class="stat"><span>الساعات المستخدمة</span><strong id="usedHours">0</strong></div>
+        <div class="stat"><span>الساعات المتبقية</span><strong id="remainingHours">0</strong></div>
+      </div>
+      <h2 style="margin-top:24px">توزيع الوقت على المواد</h2>
+      <div id="allocation"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>المادة</th><th>الساعات المخصصة</th><th>نسبة التغطية</th><th>الدرجات المكتسبة</th><th>درجة/ساعة</th></tr></thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+      <p class="note">ملاحظة: الخطة تفترض أن الدرجات تزيد بشكل متناسب مع وقت المذاكرة، وأنه يمكن تخصيص جزء من ساعات المادة (Fractional Knapsack).</p>
+    </section>
+    <footer>Smart Study Planner · Fractional Knapsack Project</footer>
+  </main>
+
+  <script>
+    const topicsBody = document.getElementById("topicsBody");
+    const errorBox = document.getElementById("error");
+    const results = document.getElementById("results");
+
+    // Add one editable study topic to the input table.
+    function addTopic(name = "", hours = 3, marks = 30) {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td><input class="topic-name" type="text" placeholder="مثال: Algorithms" value="${name}"></td>
+        <td><input class="topic-hours" type="number" min="0.1" step="0.1" value="${hours}"></td>
+        <td><input class="topic-marks" type="number" min="0" step="0.5" value="${marks}"></td>
+        <td><button class="danger remove" type="button">حذف</button></td>`;
+      row.querySelector(".remove").addEventListener("click", () => row.remove());
+      topicsBody.appendChild(row);
+    }
+
+    // Fractional Knapsack: sort topics by marks per hour, then take as much as possible.
+    function calculatePlan(topics, availableHours) {
+      const sorted = topics.map(topic => ({
+        ...topic,
+        ratio: topic.marks / topic.hours,
+        allocated: 0,
+        earned: 0
+      })).sort((a, b) => b.ratio - a.ratio);
+
+      let remaining = availableHours;
+      for (const topic of sorted) {
+        if (remaining <= 0) break;
+        topic.allocated = Math.min(topic.hours, remaining);
+        topic.earned = topic.ratio * topic.allocated;
+        remaining -= topic.allocated;
+      }
+
+      return {
+        sorted,
+        totalMarks: sorted.reduce((sum, topic) => sum + topic.earned, 0),
+        usedHours: availableHours - remaining,
+        remainingHours: remaining
+      };
+    }
+
+    function renderPlan(plan) {
+      document.getElementById("totalMarks").textContent = plan.totalMarks.toFixed(2);
+      document.getElementById("usedHours").textContent = plan.usedHours.toFixed(2);
+      document.getElementById("remainingHours").textContent = plan.remainingHours.toFixed(2);
+
+      const allocation = document.getElementById("allocation");
+      const resultBody = document.getElementById("resultBody");
+      allocation.innerHTML = "";
+      resultBody.innerHTML = "";
+
+      plan.sorted.forEach(topic => {
+        const percent = topic.hours ? (topic.allocated / topic.hours) * 100 : 0;
+        const block = document.createElement("div");
+        block.className = "result-row";
+        block.innerHTML = `
+          <div class="result-head"><strong>${escapeHtml(topic.name)}</strong><span>${percent.toFixed(1)}%</span></div>
+          <div class="track"><div class="bar" style="width:${percent}%"></div></div>`;
+        allocation.appendChild(block);
+
+        const row = document.createElement("tr");
+        [topic.name, topic.allocated.toFixed(2), percent.toFixed(1) + "%",
+         topic.earned.toFixed(2), topic.ratio.toFixed(2)].forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        resultBody.appendChild(row);
+      });
+      results.style.display = "block";
+      results.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, char => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;"
+      })[char]);
+    }
+
+    document.getElementById("addTopic").addEventListener("click", () => addTopic());
+    document.getElementById("calculate").addEventListener("click", () => {
+      errorBox.textContent = "";
+      const availableHours = Number(document.getElementById("availableHours").value);
+      const rows = [...topicsBody.querySelectorAll("tr")];
+      const topics = rows.map(row => ({
+        name: row.querySelector(".topic-name").value.trim(),
+        hours: Number(row.querySelector(".topic-hours").value),
+        marks: Number(row.querySelector(".topic-marks").value)
+      }));
+
+      if (!Number.isFinite(availableHours) || availableHours <= 0) {
+        errorBox.textContent = "من فضلك أدخل عدد ساعات متاح أكبر من صفر.";
+        results.style.display = "none"; return;
+      }
+      if (!topics.length || topics.some(t => !t.name || !Number.isFinite(t.hours) || t.hours <= 0 ||
+          !Number.isFinite(t.marks) || t.marks < 0)) {
+        errorBox.textContent = "تأكد من إدخال اسم كل مادة وساعات أكبر من صفر ودرجات لا تقل عن صفر.";
+        results.style.display = "none"; return;
+      }
+      renderPlan(calculatePlan(topics, availableHours));
+    });
+
+    // Example data from the project idea; users can edit or replace it.
+    addTopic("Algorithms", 4, 44);
+    addTopic("Data Structures", 3, 30);
+    addTopic("Database", 5, 45);
+  </script>
+</body>
+</html>
