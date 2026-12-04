@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Huffman Tree Visualizer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#17243a;font-family:Arial,sans-serif}.wrap{max-width:1000px;width:94%;margin:28px auto}
+header{background:linear-gradient(120deg,#143f4b,#16756e);color:white;padding:28px;border-radius:18px}header h1{margin:0 0 8px}header p{margin:0;line-height:1.6}
+.panel{background:white;border:1px solid #e1e7ed;border-radius:15px;padding:20px;margin-top:18px}h2{font-size:20px;margin:0 0 14px}
+textarea{width:100%;min-height:100px;padding:12px;border:1px solid #ccd6df;border-radius:10px;font:15px Arial}
+button{border:0;border-radius:9px;padding:11px 17px;font-weight:bold;cursor:pointer;margin:10px 7px 0 0}.primary{background:#16756e;color:white}.light{background:#dff2ef;color:#16756e}
+.hint{color:#68758a;font-size:14px;line-height:1.6}.error{color:#b3423b;min-height:20px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #e3e9ef}th{color:#68758a;background:#f8fafc}
+.scroll{overflow:auto}.treebox{overflow:auto;background:#fbfcfd;border:1px solid #e3e9ef;border-radius:10px;padding:12px;min-height:150px}
+svg{display:block;margin:auto}.edge{stroke:#94a3b8;stroke-width:1.7}.edge-label{font-size:12px;fill:#16756e;font-weight:bold}.node circle{fill:#e5f3f0;stroke:#16756e;stroke-width:2}.node.leaf circle{fill:#fff0d9;stroke:#d18a25}.node text{font-size:12px;fill:#17243a;text-anchor:middle;dominant-baseline:middle}
+code{background:#eef3f6;padding:3px 6px;border-radius:5px}.encoded{font-family:monospace;word-break:break-all;line-height:1.8}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:15px}.stat{background:#f5faf9;border:1px solid #e0eeeb;border-radius:10px;padding:14px}.stat span{display:block;color:#68758a;font-size:13px;margin-bottom:7px}.stat strong{font-size:21px;color:#16756e}footer{text-align:center;color:#68758a;font-size:12px;padding:22px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}.panel{padding:15px}}
+</style></head>
+<body><main class="wrap">
+<header><h1>Huffman Tree Visualizer</h1><p>Explore lossless data compression. Enter text, build a Huffman tree, and see how each character receives a variable-length binary code.</p></header>
+<section class="panel"><h2>1. Enter your text</h2><p class="hint">Spaces and punctuation are counted as characters too.</p>
+<textarea id="source">huffman coding is fun</textarea><br><button class="primary" id="build">Build Huffman Tree</button><button class="light" id="sample">Restore sample</button><div class="error" id="error"></div></section>
+<section class="panel" id="freqPanel" hidden><h2>2. Character frequencies and codes</h2><div class="scroll"><table><thead><tr><th>Character</th><th>Frequency</th><th>Huffman code</th></tr></thead><tbody id="freqBody"></tbody></table></div></section>
+<section class="panel" id="treePanel" hidden><h2>3. Huffman tree</h2><p class="hint">Left edge = 0, right edge = 1. Follow the path from the root to a leaf to read a character's code.</p><div class="treebox" id="tree"></div></section>
+<section class="panel" id="encodedPanel" hidden><h2>4. Encoded message and size comparison</h2><div class="encoded" id="encoded"></div><div class="stats">
+<div class="stat"><span>Original (8 bits/character)</span><strong id="originalBits">0</strong></div><div class="stat"><span>Encoded payload</span><strong id="encodedBits">0</strong></div><div class="stat"><span>Bits saved</span><strong id="savedBits">0</strong></div><div class="stat"><span>Payload reduction</span><strong id="savingPercent">0%</strong></div></div><p class="hint" id="note"></p></section>
+<footer>Huffman Tree Visualizer · Greedy Algorithm · Lossless Compression</footer></main>
+<script>
+const $=id=>document.getElementById(id);let serial=0;
+function label(ch){return ch===" "?"␠ (space)":ch==="\n"?"↵ (newline)":ch==="\t"?"⇥ (tab)":ch}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function buildHuffman(text){
+ const freq=new Map();for(const ch of text)freq.set(ch,(freq.get(ch)||0)+1);
+ let q=[...freq].map(([ch,f])=>({ch,f,left:null,right:null,id:serial++})).sort((a,b)=>a.f-b.f||a.id-b.id);
+ while(q.length>1){const left=q.shift(),right=q.shift();q.push({ch:null,f:left.f+right.f,left,right,id:serial++});q.sort((a,b)=>a.f-b.f||a.id-b.id)}
+ const codes=new Map();function walk(n,p){if(!n.left&&!n.right){codes.set(n.ch,p||"0");return}walk(n.left,p+"0");walk(n.right,p+"1")}walk(q[0],"");
+ return {freq,root:q[0],codes};
+}
+function treeSvg(root){
+ let leaf=0;const pos=new Map();function place(n,d=0){if(!n.left&&!n.right){pos.set(n,{x:leaf++*88+44,y:d*100+35})}else{place(n.left,d+1);place(n.right,d+1);pos.set(n,{x:(pos.get(n.left).x+pos.get(n.right).x)/2,y:d*100+35})}}place(root);
+ let edges="",nodes="";function draw(n){const p=pos.get(n);for(const [c,b] of [[n.left,"0"],[n.right,"1"]])if(c){const q=pos.get(c);edges+=`<line class="edge" x1="${p.x}" y1="${p.y+17}" x2="${q.x}" y2="${q.y-17}"/><text class="edge-label" x="${(p.x+q.x)/2+4}" y="${(p.y+q.y)/2}">${b}</text>`;draw(c)}
+ const t=n.ch===null?String(n.f):label(n.ch);nodes+=`<g class="node ${n.ch!==null?"leaf":""}"><circle cx="${p.x}" cy="${p.y}" r="19"/><text x="${p.x}" y="${p.y-2}">${esc(t.length>9?t.slice(0,8)+"…":t)}</text><text x="${p.x}" y="${p.y+11}" style="font-size:9px">${n.f}</text></g>`}draw(root);
+ const w=Math.max(leaf*88,90),h=(Math.max(...[...pos.values()].map(p=>p.y))+45);return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Huffman tree">${edges}${nodes}</svg>`;
+}
+function run(){const text=$("source").value;$("error").textContent="";if(!text.length){$("error").textContent="Please enter at least one character.";["freqPanel","treePanel","encodedPanel"].forEach(id=>$(id).hidden=true);return}
+ serial=0;const {freq,root,codes}=buildHuffman(text);$("freqBody").innerHTML=[...freq].sort((a,b)=>a[0].localeCompare(b[0])).map(([ch,f])=>`<tr><td>${esc(label(ch))}</td><td>${f}</td><td><code>${codes.get(ch)}</code></td></tr>`).join("");
+ $("tree").innerHTML=treeSvg(root);const bits=[...text].map(ch=>codes.get(ch)).join("");const original=[...text].length*8,encoded=bits.length,saved=original-encoded;
+ $("encoded").textContent=bits;$("originalBits").textContent=original+" bits";$("encodedBits").textContent=encoded+" bits";$("savedBits").textContent=saved+" bits";$("savingPercent").textContent=(saved/original*100).toFixed(1)+"%";
+ $("note").textContent="Educational estimate only: compares encoded payload bits with 8 bits per character. It does not include the extra space needed to store or transmit the frequency table/tree.";
+ ["freqPanel","treePanel","encodedPanel"].forEach(id=>$(id).hidden=false)}
+$("build").addEventListener("click",run);$("sample").addEventListener("click",()=>{$("source").value="huffman coding is fun";run()});run();
+</script></body></html>
